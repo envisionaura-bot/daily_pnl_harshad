@@ -3,18 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#05070d" />
   <title>TradeDesk — Execution Analysis</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
+  <div class="bg-fx" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="bg-glow g1"></div>
+    <div class="bg-glow g2"></div>
+  </div>
+
   <!-- Sidebar -->
   <aside class="sidebar">
     <div class="sidebar-logo">
-      <span class="logo-icon">◈</span>
-      <span class="logo-text">TradeDesk</span>
+      <span class="logo-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 20l5-6 4 3 7-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <div>
+        <div class="logo-text">TRADEDESK</div>
+        <div class="logo-sub">execution analytics</div>
+      </div>
     </div>
 
     <nav class="sidebar-nav">
@@ -24,31 +36,29 @@
       <a href="#" class="nav-item" data-section="entries">
         <span class="nav-icon">⊞</span> Log Entry
       </a>
+      <a href="#" class="nav-item" data-section="compare">
+        <span class="nav-icon">⇄</span> Backtest vs Live
+      </a>
       <a href="#" class="nav-item" data-section="strategies">
         <span class="nav-icon">◎</span> Strategies
       </a>
     </nav>
 
-    <!-- Strategy Filter -->
     <!-- Trader Filter -->
     <div class="sidebar-section">
       <div class="section-label">FILTER BY TRADER</div>
       <div class="strategy-filters" id="traderFilters"></div>
     </div>
 
+    <!-- Strategy Filter -->
     <div class="sidebar-section">
       <div class="section-label">FILTER BY STRATEGY</div>
-      <div class="strategy-filters" id="strategyFilters">
-        <label class="strategy-chip active" data-id="all">
-          <input type="radio" name="stratFilter" value="all" checked hidden />
-          <span class="chip-dot" style="background:#ffffff33"></span> All
-        </label>
-      </div>
+      <div class="strategy-filters" id="strategyFilters"></div>
     </div>
 
     <!-- Date Range -->
     <div class="sidebar-section">
-      <div class="section-label">DATE RANGE</div>
+      <div class="section-label">CUSTOM DATE RANGE</div>
       <div class="date-inputs">
         <label>From
           <input type="date" id="dateFrom" class="date-input" />
@@ -56,146 +66,153 @@
         <label>To
           <input type="date" id="dateTo" class="date-input" />
         </label>
-        <button class="btn-apply" id="applyFilter">Apply</button>
-        <button class="btn-reset" id="resetFilter">Reset</button>
-      </div>
-    </div>
-
-    <div class="sidebar-footer">
-      <div class="footer-label">DATA</div>
-      <div class="footer-actions">
-        <button class="footer-btn" id="exportJson" title="Export as JSON">⬇ JSON</button>
-        <button class="footer-btn" id="exportCsv" title="Export as CSV">⬇ CSV</button>
-        <label class="footer-btn import-label" title="Import JSON backup">
-          ⬆ Import
-          <input type="file" id="importFile" accept=".json" hidden />
-        </label>
+        <div class="date-btns">
+          <button class="btn-apply" id="applyFilter">Apply</button>
+          <button class="btn-reset" id="resetFilter">Reset</button>
+        </div>
       </div>
     </div>
   </aside>
 
   <!-- Main Content -->
   <main class="main">
-    <!-- Header -->
     <header class="topbar">
       <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open filters">☰</button>
-      <div class="topbar-title" id="pageTitle">Execution Analysis</div>
-      <div class="topbar-meta" id="dateRangeLabel">All time</div>
+      <div class="topbar-titles">
+        <div class="topbar-title" id="pageTitle">Execution Analysis</div>
+        <div class="topbar-meta"><span class="live-dot"></span><span id="dateRangeLabel">All time</span> · <span id="syncStatus">connecting…</span></div>
+      </div>
+      <div class="range-presets" id="rangePresets" role="group" aria-label="Date range">
+        <button data-range="TM">This Month</button>
+        <button data-range="LM">Last Month</button>
+        <button data-range="TQ">This Qtr</button>
+        <button data-range="TFY">This FY</button>
+        <button data-range="LFY">Last FY</button>
+        <button data-range="ALL" class="active">All</button>
+      </div>
     </header>
 
     <!-- DASHBOARD SECTION -->
     <section class="section" id="section-dashboard">
+
+      <!-- Hero: equity + drawdown, win ring, latest session -->
+      <div class="hero-grid">
+        <div class="chart-card hero-card">
+          <div class="hero-head">
+            <div>
+              <div class="eyebrow">NET P&amp;L · <span id="heroRange">All time</span></div>
+              <div class="hero-value" id="heroValue">—</div>
+              <div class="hero-sub" id="heroSub"></div>
+            </div>
+            <div class="hero-stats" id="heroStats"></div>
+          </div>
+          <div class="hero-chart-label"><span>Equity curve</span><span class="muted">cumulative P&amp;L</span></div>
+          <div class="chart-wrap equity"><canvas id="chartEquity"></canvas><div class="empty-state">No trades in this range</div></div>
+          <div class="hero-chart-label"><span>Drawdown</span><span class="muted">distance from running peak</span></div>
+          <div class="chart-wrap drawdown"><canvas id="chartDrawdown"></canvas><div class="empty-state"></div></div>
+        </div>
+
+        <div class="side-stack">
+          <div class="chart-card ring-card">
+            <div class="chart-header"><span class="chart-title">Win Rate</span><span class="chart-badge">by day</span></div>
+            <div class="ring-wrap" id="winRing"></div>
+            <div class="streak-row" id="streakRow"></div>
+          </div>
+          <div class="chart-card session-card" id="sessionCard"></div>
+        </div>
+      </div>
 
       <!-- KPI Row -->
       <div class="kpi-row" id="kpiRow"></div>
 
       <!-- MTD KPI Row -->
       <div class="mtd-section">
-        <div class="mtd-label">MONTH TO DATE</div>
-        <div class="kpi-row" id="mtdKpiRow"></div>
+        <div class="eyebrow" id="mtdLabel">MONTH TO DATE</div>
+        <div class="kpi-row mtd" id="mtdKpiRow"></div>
       </div>
 
-      <!-- Charts Row 1 -->
+      <!-- Row: last 30 + weekday -->
       <div class="charts-row">
-        <div class="chart-card wide">
-          <div class="chart-header">
-            <span class="chart-title">Last 30 Trading Days — Daily P&L</span>
-            <span class="chart-badge" id="last30Badge">₹</span>
-          </div>
-          <div class="chart-wrap">
-            <canvas id="chartLast30"></canvas>
-          </div>
-        </div>
-
         <div class="chart-card">
           <div class="chart-header">
-            <span class="chart-title">Strategy Split</span>
+            <span class="chart-title">Last 30 Sessions — Daily P&amp;L</span>
+            <span class="chart-badge" id="last30Badge">₹</span>
           </div>
-          <div class="chart-wrap">
-            <canvas id="chartDonut"></canvas>
+          <div class="chart-wrap"><canvas id="chartLast30"></canvas><div class="empty-state">No sessions</div></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <span class="chart-title">Weekday Edge</span>
+            <span class="chart-badge">avg / day</span>
           </div>
+          <div class="chart-wrap"><canvas id="chartWeekday"></canvas><div class="empty-state">No sessions</div></div>
         </div>
       </div>
 
       <!-- Calendar View -->
       <div class="chart-card full">
         <div class="chart-header">
-          <span class="chart-title">Calendar View</span>
+          <span class="chart-title">P&amp;L Heatmap</span>
           <div class="cal-nav">
-            <button class="cal-btn" id="calPrev">‹</button>
+            <button class="cal-btn" id="calPrev" aria-label="Previous months">‹</button>
             <span id="calMonthLabel" class="cal-month"></span>
-            <button class="cal-btn" id="calNext">›</button>
+            <button class="cal-btn" id="calNext" aria-label="Next months">›</button>
           </div>
         </div>
         <div id="calendarGrid" class="calendar-months-wrap"></div>
         <div class="cal-legend">
-          <span class="leg-item"><span class="leg-dot green"></span>Profit</span>
-          <span class="leg-item"><span class="leg-dot red"></span>Loss</span>
-          <span class="leg-item"><span class="leg-dot grey"></span>No Trade</span>
+          <span class="leg-item">Loss</span>
+          <span class="leg-scale" aria-hidden="true">
+            <i style="background:rgba(224,54,79,.9)"></i><i style="background:rgba(224,54,79,.5)"></i><i style="background:rgba(224,54,79,.22)"></i>
+            <i class="mid"></i>
+            <i style="background:rgba(47,207,147,.22)"></i><i style="background:rgba(47,207,147,.5)"></i><i style="background:rgba(47,207,147,.9)"></i>
+          </span>
+          <span class="leg-item">Profit</span>
+          <span class="leg-item muted">· shade = size of the day</span>
         </div>
       </div>
 
-      <!-- Charts Row 2 -->
-      <div class="charts-row">
+      <!-- Row: monthly + distribution -->
+      <div class="charts-row even">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">Monthly Return %</span></div>
+          <div class="chart-wrap"><canvas id="chartMonthly"></canvas><div class="empty-state">No months</div></div>
+        </div>
         <div class="chart-card">
           <div class="chart-header">
-            <span class="chart-title">Monthly P&L %</span>
+            <span class="chart-title">Daily P&amp;L Distribution</span>
+            <span class="chart-badge">days per bucket</span>
           </div>
-          <div class="chart-wrap">
-            <canvas id="chartMonthly"></canvas>
-          </div>
+          <div class="chart-wrap"><canvas id="chartDist"></canvas><div class="empty-state">No sessions</div></div>
         </div>
-
-        <div class="chart-card">
-          <div class="chart-header">
-            <span class="chart-title">Cumulative P&L</span>
-          </div>
-          <div class="chart-wrap">
-            <canvas id="chartCumulative"></canvas>
-          </div>
-        </div>
-
-
       </div>
 
       <!-- Strategy Comparison -->
-      <div class="section-divider">Strategy Comparison</div>
+      <div class="section-divider"><span>Strategy Comparison</span></div>
 
-      <div class="chart-card full">
-        <div class="chart-header">
-          <span class="chart-title">Net Profit &amp; Return % by Strategy</span>
+      <div class="charts-row even">
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">Net P&amp;L by Strategy</span></div>
+          <div class="chart-wrap"><canvas id="chartStratProfit"></canvas><div class="empty-state">No strategies</div></div>
         </div>
-        <div class="chart-wrap">
-          <canvas id="chartStratProfit"></canvas>
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">Return % by Strategy</span></div>
+          <div class="chart-wrap"><canvas id="chartStratReturn"></canvas><div class="empty-state">No strategies</div></div>
         </div>
       </div>
 
       <div class="chart-card full">
         <div class="chart-header">
-          <span class="chart-title">MTD Profit &amp; Return % by Strategy</span>
+          <span class="chart-title">Daily P&amp;L by Strategy</span>
+          <span class="chart-badge">stacked</span>
         </div>
-        <div class="chart-wrap">
-          <canvas id="chartStratMTD"></canvas>
-        </div>
+        <div class="chart-wrap tall"><canvas id="chartDailyStrategy"></canvas><div class="empty-state">No sessions</div></div>
       </div>
 
       <div class="chart-card full">
-        <div class="chart-header">
-          <span class="chart-title">Daily Profit by Strategy</span>
-        </div>
-        <div class="chart-wrap tall">
-          <canvas id="chartDailyStrategy"></canvas>
-        </div>
-      </div>
-
-      <!-- Strategy Performance Table -->
-      <div class="chart-card full">
-        <div class="chart-header">
-          <span class="chart-title">Strategy Performance Breakdown</span>
-        </div>
+        <div class="chart-header"><span class="chart-title">Strategy Performance Breakdown</span></div>
         <div id="strategyTable" class="strategy-table"></div>
       </div>
-
     </section>
 
     <!-- LOG ENTRY SECTION -->
@@ -215,23 +232,124 @@
           </div>
           <div class="form-group">
             <label>Invested Funds (₹)</label>
-            <input type="number" id="entryFunds" class="form-input" placeholder="e.g. 100000" />
+            <input type="text" inputmode="numeric" id="entryFunds" class="form-input" placeholder="e.g. 100000" autocomplete="off" />
           </div>
           <div class="form-group">
-            <label>P&L (₹) — negative for loss</label>
-            <input type="number" id="entryPnl" class="form-input" placeholder="e.g. 1500 or -800" />
+            <label>P&amp;L (₹)</label>
+            <div class="pnl-field">
+              <div class="sign-toggle" role="radiogroup" aria-label="Profit or loss">
+                <button type="button" class="sign-btn pos active" data-sign="1" role="radio" aria-checked="true">+ Profit</button>
+                <button type="button" class="sign-btn neg" data-sign="-1" role="radio" aria-checked="false">− Loss</button>
+              </div>
+              <input type="text" inputmode="decimal" id="entryPnl" class="form-input" placeholder="e.g. 1500" autocomplete="off" />
+            </div>
           </div>
         </div>
         <button class="btn-primary" id="saveEntry">Save Entry</button>
         <div id="entryMsg" class="form-msg"></div>
       </div>
 
-      <!-- Recent Entries Table -->
-      <div class="chart-card full" style="margin-top:2rem">
+      <div class="form-card import-card">
+        <h2 class="form-title">Import Trades from File</h2>
+        <p class="form-sub">Upload an <b>Algotest</b> Historical Trades CSV or a <b>Paytm Money</b> F&amp;O P&amp;L Excel. Trades are combined into one entry per day per strategy, and you review everything before it's saved.</p>
+        <label class="drop-zone" id="dropZone">
+          <input type="file" id="tradeFile" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+          <span class="dz-icon" aria-hidden="true">⇪</span>
+          <span class="dz-title">Choose file or drop it here</span>
+          <span class="dz-sub">Algotest .csv · Paytm Money .xls / .xlsx</span>
+        </label>
+        <div id="importMsg" class="form-msg"></div>
+      </div>
+
+      <div class="chart-card full">
         <div class="chart-header">
           <span class="chart-title">Recent Entries</span>
+          <button class="danger-btn" id="deleteAllEntries" title="Delete every logged entry (strategies are kept)">✕ Delete all</button>
         </div>
         <div id="entriesTable" class="data-table-wrap"></div>
+      </div>
+    </section>
+
+
+    <!-- BACKTEST vs LIVE -->
+    <section class="section hidden" id="section-compare">
+      <div class="form-card cmp-setup">
+        <div class="cmp-setup-grid">
+          <div class="form-group">
+            <label>Strategy</label>
+            <select id="cmpStrategy" class="form-input"></select>
+          </div>
+          <div class="form-group">
+            <label>Backtest qty ×</label>
+            <input type="text" inputmode="decimal" id="cmpMult" class="form-input" autocomplete="off" />
+            <div class="cmp-hint" id="cmpMultHint"></div>
+          </div>
+          <div class="form-group">
+            <label>Costs per trade (₹)</label>
+            <input type="text" inputmode="numeric" id="cmpCost" class="form-input" autocomplete="off" placeholder="0" />
+            <div class="cmp-hint">Brokerage &amp; charges taken off each backtest trade</div>
+          </div>
+        </div>
+        <label class="drop-zone compact" id="cmpDrop">
+          <input type="file" id="cmpFile" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+          <span class="dz-icon" aria-hidden="true">⇪</span>
+          <span class="dz-title">Upload backtest or live trades file</span>
+          <span class="dz-sub">Algotest backtest export (.csv / .xlsx) · optional: Algotest Historical Trades or Paytm Money F&amp;O P&amp;L for live qty &amp; prices</span>
+        </label>
+        <div class="cmp-files" id="cmpFiles"></div>
+        <div id="cmpMsg" class="form-msg"></div>
+        <div class="cmp-note">Uploaded files stay on this device. Live P&amp;L comes from your logged entries.</div>
+      </div>
+
+      <div class="cmp-empty" id="cmpEmpty" hidden></div>
+
+      <div id="cmpBody" class="cmp-body" hidden>
+        <div class="cmp-window" id="cmpWindow"></div>
+        <div class="kpi-row" id="cmpKpis"></div>
+
+        <div class="chart-card full">
+          <div class="chart-header"><span class="chart-title">Equity — Backtest vs Live</span><span class="chart-badge">cumulative ₹</span></div>
+          <div class="chart-wrap tall"><canvas id="chartCmpEquity"></canvas><div class="empty-state">No overlap</div></div>
+        </div>
+
+        <div class="charts-row even">
+          <div class="chart-card">
+            <div class="chart-header"><span class="chart-title">Where the gap comes from</span></div>
+            <div class="chart-wrap"><canvas id="chartCmpWaterfall"></canvas><div class="empty-state">No overlap</div></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header"><span class="chart-title">Day by day — backtest vs live</span><span class="chart-badge">dashed = equal</span></div>
+            <div class="chart-wrap"><canvas id="chartCmpScatter"></canvas><div class="empty-state">No shared days</div></div>
+          </div>
+        </div>
+
+        <div class="charts-row even">
+          <div class="chart-card">
+            <div class="chart-header"><span class="chart-title">Daily gap (live − backtest)</span></div>
+            <div class="chart-wrap"><canvas id="chartCmpGap"></canvas><div class="empty-state">No overlap</div></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header"><span class="chart-title">Monthly — backtest vs live</span></div>
+            <div class="chart-wrap"><canvas id="chartCmpMonthly"></canvas><div class="empty-state">No overlap</div></div>
+          </div>
+        </div>
+
+        <div class="charts-row even">
+          <div class="chart-card">
+            <div class="chart-header"><span class="chart-title">Execution slippage per trade</span><span class="chart-badge">₹ at live qty</span></div>
+            <div class="chart-wrap"><canvas id="chartCmpSlip"></canvas><div class="empty-state">Upload the Algotest live trades file to see entry/exit slippage</div></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header"><span class="chart-title">Avg P&amp;L by VIX level</span></div>
+            <div class="chart-wrap"><canvas id="chartCmpVix"></canvas><div class="empty-state">No VIX data</div></div>
+          </div>
+        </div>
+
+        <div class="chart-card full">
+          <div class="chart-header"><span class="chart-title">Trade by trade</span></div>
+          <div class="cmp-filter" id="cmpFilter"></div>
+          <div class="data-table-wrap cmp-table-wrap" id="cmpTable"></div>
+        </div>
       </div>
     </section>
 
@@ -242,28 +360,33 @@
         <div class="form-grid">
           <div class="form-group">
             <label>Strategy Name</label>
-            <input type="text" id="stratName" class="form-input" placeholder="e.g. Gap & Go" />
+            <input type="text" id="stratName" class="form-input" placeholder="e.g. Harshad - Gap &amp; Go" />
           </div>
           <div class="form-group">
             <label>Color</label>
-            <input type="color" id="stratColor" class="form-input color-input" value="#00d4ff" />
+            <div class="color-pick" id="stratColorPick">
+              <span class="swatch-more" title="Pick any color">
+                <span>+ More</span>
+                <input type="color" id="stratColor" value="#2db6fb" aria-label="Pick any color" />
+              </span>
+            </div>
+            <div class="color-hint">Suggestions skip colors your other strategies already use</div>
           </div>
         </div>
         <button class="btn-primary" id="saveStrategy">Add Strategy</button>
         <div id="stratMsg" class="form-msg"></div>
       </div>
 
-      <div class="chart-card full" style="margin-top:2rem">
+      <div class="chart-card full">
         <div class="chart-header"><span class="chart-title">Your Strategies</span></div>
         <div id="strategiesList" class="strategies-list"></div>
       </div>
     </section>
   </main>
 
-  <!-- Mobile: sidebar overlay backdrop -->
+  <div class="viz-tip" id="vizTip" role="tooltip"></div>
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-  <!-- Mobile: bottom tab bar -->
   <nav class="mobile-bottom-nav">
     <a href="#" class="mobile-tab active" data-section="dashboard">
       <span class="mobile-tab-icon">⬡</span>
@@ -273,6 +396,10 @@
       <span class="mobile-tab-icon">⊞</span>
       <span class="mobile-tab-label">Log Entry</span>
     </a>
+    <a href="#" class="mobile-tab" data-section="compare">
+      <span class="mobile-tab-icon">⇄</span>
+      <span class="mobile-tab-label">Compare</span>
+    </a>
     <a href="#" class="mobile-tab" data-section="strategies">
       <span class="mobile-tab-icon">◎</span>
       <span class="mobile-tab-label">Strategies</span>
@@ -280,5 +407,7 @@
   </nav>
 
   <script src="/js/app.js"></script>
+  <script src="/js/importer.js"></script>
+  <script src="/js/compare.js"></script>
 </body>
 </html>
